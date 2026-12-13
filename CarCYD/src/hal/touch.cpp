@@ -1,10 +1,51 @@
+#include "Arduino.h"
+#include "../config/board_config.h"
 #include "touch.h"
-
 #include "../core/log.h"
 #include "../core/persist.h"
 #include "../core/util.h"
 #include "display.h"
 #include "lcd.h"
+#include "Wire.h"
+
+static bool cst820_read(int32_t* x, int32_t* y)
+{
+    Wire.beginTransmission(0x15);
+    Wire.write(0x01);
+    Wire.endTransmission(false);
+
+    uint8_t buf[6];
+
+    if (Wire.requestFrom(0x15, 6) != 6)
+    {
+        return false;
+    }
+
+    for (int i = 0; i < 6; i++)
+    {
+        buf[i] = Wire.read();
+    }
+
+    if (buf[1] == 0)
+    {
+        return false;
+    }
+
+    uint16_t raw_x =
+        ((buf[2] & 0x0F) << 8) | buf[3];
+
+    uint16_t raw_y =
+        ((buf[4] & 0x0F) << 8) | buf[5];
+
+    *x = 239- raw_x;
+    *y = raw_y;   
+      Serial.printf(
+      "PRESSED x=%ld y=%ld\n",
+      *x,
+      *y);
+
+    return true;
+}
 
 namespace hal::touch {
 namespace {
@@ -36,7 +77,7 @@ core::TouchCalibration active_calibration() {
 void read_cb(lv_indev_t*, lv_indev_data_t* data) {
   int32_t x = 0;
   int32_t y = 0;
-  const bool pressed = g_enabled && lcd().getTouch(&x, &y) > 0;
+  const bool pressed = g_enabled && cst820_read(&x, &y);
 
   if (!pressed) {
     g_press_count = 0;
@@ -61,8 +102,30 @@ void read_cb(lv_indev_t*, lv_indev_data_t* data) {
 }  // namespace
 
 void init(core::Storage& storage) {
-  g_storage = &storage;
+  pinMode(27, OUTPUT);
+  digitalWrite(27, HIGH);
+  delay(100);
+  pinMode(25, OUTPUT);
+  digitalWrite(25, LOW);
+  delay(20);
+  digitalWrite(25, HIGH);
+  delay(100);
 
+  Wire.begin(33, 32);
+  //Serial.println("CST820 scan");
+  Wire.beginTransmission(0x15);
+  if (Wire.endTransmission() == 0)
+  {
+  //    Serial.println("CST820 found");
+  }
+  else
+  {
+  //    Serial.println("CST820 not found");
+  }
+
+
+  g_storage = &storage;
+  
   StoredCalibration stored{core::TouchCalibration::identity(), 0};
   const auto result = core::persist::load(storage, core::storage_key::kTouchCal, &stored, sizeof(stored));
   if (result == core::persist::LoadResult::Missing) {
@@ -87,14 +150,50 @@ void init(core::Storage& storage) {
 
 bool calibrated() { return g_calibrated; }
 
-bool read_raw(platform::TouchSample& out) {
-  int32_t x = 0;
-  int32_t y = 0;
-  out.pressed = lcd().getTouch(&x, &y) > 0;
-  out.raw_x = static_cast<int16_t>(x);
-  out.raw_y = static_cast<int16_t>(y);
-  out.pressure = out.pressed ? 1 : 0;
-  return true;
+bool read_raw(platform::TouchSample& out)
+{
+    Wire.beginTransmission(0x15);
+    Wire.write(0x01);
+    Wire.endTransmission(false);
+
+    uint8_t buf[6];
+
+    if (Wire.requestFrom(0x15, 6) != 6)
+    {
+        out.pressed = false;
+        return false;
+    }
+
+    for (int i = 0; i < 6; i++)
+    {
+        buf[i] = Wire.read();
+    }
+
+    bool touched = (buf[1] > 0);
+
+    out.pressed = touched;
+
+    if (!touched)
+    {
+        out.pressure = 0;
+        Serial.printf(
+          "TOUCH raw_x=%d raw_y=%d\n",
+          out.raw_x,
+          out.raw_y);
+        return true;
+    }
+
+    uint16_t raw_x =
+        ((buf[2] & 0x0F) << 8) | buf[3];
+
+    uint16_t raw_y =
+        ((buf[4] & 0x0F) << 8) | buf[5];
+
+    out.raw_x = 239 - raw_x;
+    out.raw_y = raw_y;
+    out.pressure = 1;
+
+    return true;
 }
 
 void apply_calibration(const core::TouchCalibration& cal) {

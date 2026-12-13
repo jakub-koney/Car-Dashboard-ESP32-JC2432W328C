@@ -90,7 +90,10 @@ class CydDevice final : public lgfx::LGFX_Device {
       cfg.x_max = 3900;
       cfg.y_min = 3700;
       cfg.y_max = 200;
-      cfg.pin_int = -1;
+      //cfg.pin_int = board::kTouchIrq;
+      cfg.pin_int = -1; 
+      //cfg.pin_cs = board::kTouchCs;
+      cfg.pin_cs = 27;
       cfg.bus_shared = false;
       cfg.offset_rotation = kTouchRotationOffset;
       cfg.spi_host = -1;  // software SPI on the dedicated touch pins
@@ -98,7 +101,6 @@ class CydDevice final : public lgfx::LGFX_Device {
       cfg.pin_sclk = board::kTouchClk;
       cfg.pin_mosi = board::kTouchMosi;
       cfg.pin_miso = board::kTouchMiso;
-      cfg.pin_cs = board::kTouchCs;
       touch_.config(cfg);
       panel_.setTouch(&touch_);
     }

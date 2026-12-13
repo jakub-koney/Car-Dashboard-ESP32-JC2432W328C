@@ -24,7 +24,7 @@
 #define CYD_PANEL_ST7789 3
 
 #ifndef CYD_PANEL
-#define CYD_PANEL CYD_PANEL_ILI9341_2
+#define CYD_PANEL CYD_PANEL_ST7789
 #endif
 
 // Colour inversion: set to 1 only if colours look like a photo negative.
@@ -45,7 +45,7 @@
 #define CYD_LCD_SPI_HZ 40000000
 #endif
 
-#define CYD_BOARD_NAME "ESP32-2432S028R"
+#define CYD_BOARD_NAME "ESP32-2432W328C"
 
 namespace board {
 
@@ -56,7 +56,7 @@ constexpr int kLcdMiso = 12;
 constexpr int kLcdCs = 15;
 constexpr int kLcdDc = 2;
 constexpr int kLcdRst = -1;  // tied to EN
-constexpr int kLcdBacklight = 21;
+constexpr int kLcdBacklight = 27;
 constexpr int kLcdWidth = 240;  // native portrait resolution
 constexpr int kLcdHeight = 320;
 
